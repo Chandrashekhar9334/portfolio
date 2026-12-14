@@ -3,6 +3,7 @@
 import { PROFILE, SOCIAL_LINKS } from './data/profile.js';
 import { EXPERIENCE, EXPERIENCE_INTRO, EXPERIENCE_TICKERS } from './data/experience.js';
 import { SKILL_GROUPS } from './data/skills.js';
+import { PROJECTS } from './data/projects.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // "Nov 2022 — Apr 2026" -> "2022 — 2026"; "Jul 2026 — Present" -> "2026 — Now"
@@ -50,7 +51,7 @@ function renderProfile() {
       </a>`).join(''));
   }
 
-  const pill = 'px-6 py-2.5 rounded-full border border-neutral-700 hover:border-neutral-400 text-xs font-medium tracking-wider uppercase transition text-neutral-300 hover:text-white';
+  const pill = 'px-6 py-3 md:py-2.5 rounded-full border border-neutral-700 hover:border-neutral-400 text-xs font-medium tracking-wider uppercase transition text-neutral-300 hover:text-white';
   const footer = $('#footer-socials');
   if (footer) {
     footer.insertAdjacentHTML('afterbegin', SOCIAL_LINKS.map((s) =>
@@ -60,7 +61,7 @@ function renderProfile() {
   const drawer = $('#drawer-socials');
   if (drawer) {
     drawer.innerHTML = SOCIAL_LINKS.map((s) =>
-      `<a class="text-xs font-semibold tracking-widest uppercase text-neutral-600 hover:text-black underline-offset-4 hover:underline" href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('');
+      `<a class="py-3 text-xs font-semibold tracking-widest uppercase text-neutral-600 hover:text-black underline-offset-4 hover:underline" href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('');
   }
 }
 
@@ -127,6 +128,57 @@ function renderExperience() {
     </button>`).join('');
 }
 
+// Bento layout by position: on lg (6 columns) cards 1, 2, 6, 7 are wide (3 cols) and 3–5 narrow (2 cols);
+// on md (2 columns) the first card spans both, so 7 cards fill even rows.
+const PROJECT_SPANS = ['md:col-span-2 lg:col-span-3', 'lg:col-span-3', 'lg:col-span-2', 'lg:col-span-2', 'lg:col-span-2', 'lg:col-span-3', 'lg:col-span-3'];
+const MAX_CARD_TOOLS = 4;
+
+function renderProjects() {
+  const grid = $('#projects-grid');
+  if (!grid) return;
+  const count = $('#projects-count');
+  if (count) count.textContent = String(PROJECTS.length).padStart(2, '0');
+
+  grid.innerHTML = PROJECTS.map((p, i) => {
+    const tools = p.tools || [];
+    const shown = tools.slice(0, MAX_CARD_TOOLS);
+    const extra = tools.length - shown.length;
+    return `
+    <article class="${PROJECT_SPANS[i] || 'lg:col-span-2'}">
+      <button type="button" data-project="${i}" class="project-card group w-full h-full text-left flex flex-col rounded-[28px] border border-neutral-200 bg-white overflow-hidden transition-[transform,border-color,box-shadow] duration-500 hover:-translate-y-1 hover:border-neutral-900 hover:shadow-[0_30px_60px_-30px_rgba(0,0,0,0.35)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black" aria-label="${esc(p.title)}: open case study">
+        <div class="relative w-full aspect-[16/10] overflow-hidden bg-[#0D0D0D]">
+          <img src="${esc(p.src)}" alt="${esc(p.alt || '')}" width="1600" height="1000" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]">
+          ${p.kind ? `<span class="absolute top-3 right-3 sm:top-4 sm:right-4 px-3 py-1.5 rounded-full bg-white/95 text-[10px] font-bold tracking-widest uppercase text-neutral-900">${esc(p.kind)}</span>` : ''}
+        </div>
+        <div class="flex flex-col flex-1 gap-3 p-5 sm:p-6">
+          <div class="flex items-center gap-3 text-[10px] sm:text-[11px] font-semibold tracking-widest uppercase text-neutral-400 min-w-0">
+            <span class="text-neutral-900 font-bold">${String(i + 1).padStart(2, '0')}</span>
+            <span class="h-px w-6 bg-neutral-300 shrink-0"></span>
+            <span class="truncate">${esc(p.category || '')}</span>
+          </div>
+          <h3 class="text-xl sm:text-2xl font-black uppercase tracking-tight text-neutral-900 leading-tight">${esc(p.title)}</h3>
+          <p class="text-sm text-neutral-600 leading-relaxed">${esc(p.subtitle || '')}</p>
+          ${shown.length ? `<ul class="flex flex-wrap gap-1.5 pt-1" aria-label="Technologies">
+            ${shown.map((t) => `<li class="px-2.5 py-1 rounded-full border border-neutral-200 bg-neutral-50 text-[10px] font-semibold tracking-wider uppercase text-neutral-700">${esc(t)}</li>`).join('')}
+            ${extra > 0 ? `<li class="px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase text-neutral-500">+${extra}</li>` : ''}
+          </ul>` : ''}
+          <span class="mt-auto pt-3 flex items-center justify-between text-xs font-bold tracking-widest uppercase text-neutral-900">
+            View case study
+            <span class="w-10 h-10 rounded-full border border-neutral-300 flex items-center justify-center transition-colors duration-300 group-hover:bg-black group-hover:border-black group-hover:text-white" aria-hidden="true">
+              <svg class="w-4 h-4 -rotate-45" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 12h14m-6-6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </span>
+        </div>
+      </button>
+    </article>`;
+  }).join('');
+
+  grid.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-project]');
+    if (card && window.openProjectModal) window.openProjectModal(PROJECTS[Number(card.dataset.project)]);
+  });
+}
+
 function renderSkills() {
   const list = $('#skills-list');
   if (!list) return;
@@ -152,4 +204,5 @@ function renderSkills() {
 
 renderProfile();
 renderExperience();
+renderProjects();
 renderSkills();

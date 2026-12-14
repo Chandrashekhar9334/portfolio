@@ -18,8 +18,14 @@ export async function initExperienceSection() {
   const dateBgs = document.querySelectorAll('.exp-date-bg');
   const jumpButtons = document.querySelectorAll('.exp-jump-btn');
 
-  // Check reduced motion preference
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Stacked layout (no horizontal pan) for reduced motion and on phones; see the matching CSS in index.html
+  const stackedQuery = window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 767px)');
+  let prefersReducedMotion = stackedQuery.matches;
+  stackedQuery.addEventListener('change', (e) => {
+    prefersReducedMotion = e.matches;
+    if (prefersReducedMotion) stage.style.transform = 'none';
+    else onScroll();
+  });
 
   // Resolve StringTune runtime from ES module or global UMD fallback
   let StringTuneClass = null;

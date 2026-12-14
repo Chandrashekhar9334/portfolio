@@ -3,3 +3,5 @@ node_modules
 .agents
 docs/handover
 .git
+.vercel
+.env*
