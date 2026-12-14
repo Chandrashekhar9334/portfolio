@@ -167,6 +167,36 @@
       -webkit-mask-image: linear-gradient(black 65%, transparent 100%);
     }
 
+    /* Projects on phones: stacked card carousel. The front card is centered; neighbours sit
+       behind it, smaller, peeking out at both sides. Transforms are set in render-content.js. */
+    @media (max-width: 767px) {
+      #projects-grid.is-stack {
+        display: block;
+        position: relative;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #projects-grid.is-stack > article {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        width: 78%;
+        transform-origin: 50% 50%;
+        transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1), opacity 400ms ease, filter 400ms ease;
+        will-change: transform;
+      }
+      #projects-grid.is-stack > article > button {
+        height: 100%;
+        box-shadow: 0 24px 50px -28px rgba(0, 0, 0, 0.45);
+      }
+      #projects-grid.is-stack.is-dragging > article { transition: none; }
+      #projects-grid.is-stack img { -webkit-user-drag: none; pointer-events: none; }
+    }
+    @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+      #projects-grid.is-stack > article { transition: none; }
+    }
+
     /* Hero Three.js background: canvas fills the hero, edges fade into the page */
     .hero-scene canvas {
       display: block;
@@ -593,8 +623,8 @@
       </p>
     </div>
 
-    <!-- Phones: swipeable snap carousel (cards bleed to the screen edges). md and up: bento grid. -->
-    <div id="projects-grid" class="flex md:grid md:grid-cols-2 lg:grid-cols-6 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none -mx-6 px-6 md:mx-0 md:px-0 pb-2 md:pb-0 scroll-px-6 no-scrollbar" aria-label="Projects">
+    <!-- Phones: stacked card carousel (render-content.js adds .is-stack). md and up: bento grid. -->
+    <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-5 md:gap-6" aria-label="Projects">
       <!-- Cards are rendered from data/projects.js -->
     </div>
     <div class="md:hidden mt-5 flex items-center justify-between gap-4">

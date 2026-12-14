@@ -144,7 +144,7 @@ function renderProjects() {
     const shown = tools.slice(0, MAX_CARD_TOOLS);
     const extra = tools.length - shown.length;
     return `
-    <article class="shrink-0 w-[85%] snap-start md:w-auto ${PROJECT_SPANS[i] || 'lg:col-span-2'}">
+    <article class="${PROJECT_SPANS[i] || 'lg:col-span-2'}">
       <button type="button" data-project="${i}" class="project-card group w-full h-full text-left flex flex-col rounded-[28px] border border-neutral-200 bg-white overflow-hidden transition-[transform,border-color,box-shadow] duration-500 md:hover:-translate-y-1 hover:border-neutral-900 md:hover:shadow-[0_30px_60px_-30px_rgba(0,0,0,0.35)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black" aria-label="${esc(p.title)}: open case study">
         <div class="relative w-full aspect-[16/10] overflow-hidden bg-[#0D0D0D]">
           <img src="${esc(p.src)}" alt="${esc(p.alt || '')}" width="1600" height="1000" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]">
@@ -181,13 +181,20 @@ function renderProjects() {
   setupProjectCarousel(grid);
 }
 
-// Phones only (the grid scrolls sideways below md): dots and "01 / 07" follow the swipe, dots jump to a card.
+// Phones only: the grid becomes a stacked card deck (see #projects-grid.is-stack in index.html).
+// The front card is centered; up to two cards per side sit behind it, smaller and peeking out.
+// Swipe or tap a side card to bring it forward; tap the front card to open the case study.
+const STACK_QUERY = '(max-width: 767px)';
+const STACK_SHIFT = [0, 18, 32]; // % of card width a card at distance 0/1/2 is pushed sideways
+const STACK_SCALE = 0.12;        // scale lost per step back
+const SWIPE_PX = 40;             // drag distance that counts as a swipe
+
 function setupProjectCarousel(grid) {
   const dots = $('#projects-dots');
   const current = $('#projects-current');
   const total = $('#projects-total');
-  if (!dots) return;
   const cards = [...grid.children];
+  if (!dots || cards.length < 2) return;
   const pad = (n) => String(n).padStart(2, '0');
   if (total) total.textContent = pad(cards.length);
 
@@ -197,34 +204,131 @@ function setupProjectCarousel(grid) {
     </button>`).join('');
   const dotEls = [...dots.querySelectorAll('[data-dot]')];
 
-  let active = -1;
-  const setActive = (i) => {
-    if (i === active) return;
-    active = i;
-    dotEls.forEach((d, k) => {
-      d.firstElementChild.className = `block h-1.5 rounded-full transition-all duration-300 ${k === i ? 'w-5 bg-neutral-900' : 'w-1.5 bg-neutral-300'}`;
-      if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
-    });
-    if (current) current.textContent = pad(i + 1);
-  };
+  const mq = window.matchMedia(STACK_QUERY);
+  let active = 0;
+  let drag = 0; // fractional card offset while dragging
 
-  const step = () => (cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1);
-  const sync = () => {
-    const atEnd = grid.scrollLeft >= grid.scrollWidth - grid.clientWidth - 2;
-    setActive(atEnd ? cards.length - 1 : Math.min(cards.length - 1, Math.round(grid.scrollLeft / step())));
+  const shiftFor = (a) => (a <= 1 ? STACK_SHIFT[1] * a : STACK_SHIFT[1] + (STACK_SHIFT[2] - STACK_SHIFT[1]) * Math.min(a - 1, 1));
+
+  function paint() {
+    cards.forEach((card, i) => {
+      const d = i - active + drag;
+      const a = Math.abs(d);
+      const x = Math.sign(d) * shiftFor(a);
+      const scale = 1 - STACK_SCALE * Math.min(a, 2);
+      card.style.transform = `translateX(calc(-50% + ${x.toFixed(2)}%)) scale(${scale.toFixed(3)})`;
+      card.style.zIndex = String(100 - Math.round(a * 10));
+      card.style.opacity = a >= 2.6 ? '0' : String(Math.min(1, 1.6 - 0.45 * a).toFixed(2));
+      card.style.filter = a > 0.05 ? `brightness(${(1 - 0.06 * Math.min(a, 2)).toFixed(3)})` : '';
+      card.style.pointerEvents = a >= 2.6 ? 'none' : '';
+      card.toggleAttribute('inert', a >= 2.6);
+    });
+    dotEls.forEach((dot, k) => {
+      dot.firstElementChild.className = `block h-1.5 rounded-full transition-all duration-300 ${k === active ? 'w-5 bg-neutral-900' : 'w-1.5 bg-neutral-300'}`;
+      dot.toggleAttribute('aria-current', k === active);
+    });
+    if (current) current.textContent = pad(active + 1);
+  }
+
+  const goTo = (i) => { active = Math.max(0, Math.min(cards.length - 1, i)); drag = 0; paint(); };
+
+  // All cards take the height of the tallest one, and the deck reserves that height.
+  function measure() {
+    cards.forEach((c) => { c.style.height = ''; });
+    const h = Math.max(...cards.map((c) => c.offsetHeight));
+    cards.forEach((c) => { c.style.height = `${h}px`; });
+    grid.style.height = `${h}px`;
+  }
+
+  function enable() {
+    grid.classList.add('is-stack');
+    measure();
+    paint();
+  }
+  function disable() {
+    grid.classList.remove('is-stack', 'is-dragging');
+    grid.style.height = '';
+    cards.forEach((c) => {
+      ['transform', 'zIndex', 'opacity', 'filter', 'pointerEvents', 'height'].forEach((k) => { c.style[k] = ''; });
+      c.removeAttribute('inert');
+    });
+  }
+  const apply = () => (mq.matches ? enable() : disable());
+  mq.addEventListener('change', apply);
+  window.addEventListener('resize', () => { if (mq.matches) measure(); }, { passive: true });
+  window.addEventListener('load', () => { if (mq.matches) measure(); });
+
+  // Drag / swipe. touch-action: pan-y keeps vertical page scrolling native.
+  let startX = 0, startY = 0, pointerId = null, moved = false, horizontal = null, lastPointer = 0;
+  grid.addEventListener('pointerdown', (e) => {
+    lastPointer = performance.now();
+    if (!mq.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pointerId = e.pointerId; startX = e.clientX; startY = e.clientY; moved = false; horizontal = null;
+  });
+  grid.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== pointerId) return;
+    const dx = e.clientX - startX, dy = e.clientY - startY;
+    if (horizontal === null && Math.hypot(dx, dy) > 8) {
+      horizontal = Math.abs(dx) > Math.abs(dy);
+      if (horizontal) {
+        try { grid.setPointerCapture(pointerId); } catch { /* pointer already released */ }
+        grid.classList.add('is-dragging');
+      }
+    }
+    if (!horizontal) return;
+    moved = true;
+    const width = cards[active].offsetWidth || 1;
+    let off = dx / (width * 0.75);
+    // Resist past the first and last card
+    if ((active === 0 && off > 0) || (active === cards.length - 1 && off < 0)) off *= 0.3;
+    drag = Math.max(-1, Math.min(1, off));
+    paint();
+  });
+  const end = (e) => {
+    if (e.pointerId !== pointerId) return;
+    lastPointer = performance.now();
+    pointerId = null;
+    grid.classList.remove('is-dragging');
+    if (!horizontal) return;
+    const dx = e.clientX - startX;
+    goTo(Math.abs(dx) > SWIPE_PX ? active + (dx < 0 ? 1 : -1) : active);
   };
-  let ticking = false;
-  grid.addEventListener('scroll', () => {
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => { ticking = false; sync(); });
-  }, { passive: true });
+  grid.addEventListener('pointerup', end);
+  grid.addEventListener('pointercancel', (e) => { if (e.pointerId === pointerId) { pointerId = null; grid.classList.remove('is-dragging'); goTo(active); } });
+
+  // Capture phase runs before the card's "open case study" click handler.
+  grid.addEventListener('click', (e) => {
+    if (!mq.matches) return;
+    const card = e.target.closest('[data-project]');
+    if (moved) { moved = false; e.stopPropagation(); e.preventDefault(); return; }
+    if (card) {
+      const i = cards.indexOf(card.parentElement);
+      if (i !== active) { e.stopPropagation(); e.preventDefault(); goTo(i); }
+    }
+  }, true);
+
+  // Keyboard: focusing a card (Tab) brings it to the front; arrow keys step through.
+  // Focus that comes from a tap is ignored, so the click handler above decides what a tap does.
+  grid.addEventListener('focusin', (e) => {
+    if (!mq.matches || performance.now() - lastPointer < 800) return;
+    const i = cards.indexOf(e.target.closest('article'));
+    if (i >= 0 && i !== active) goTo(i);
+  });
+  grid.addEventListener('keydown', (e) => {
+    if (!mq.matches) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goTo(active + (e.key === 'ArrowRight' ? 1 : -1));
+      cards[active].querySelector('button').focus({ preventScroll: true });
+    }
+  });
 
   dots.addEventListener('click', (e) => {
     const dot = e.target.closest('[data-dot]');
-    if (dot) grid.scrollTo({ left: Number(dot.dataset.dot) * step(), behavior: 'smooth' });
+    if (dot) goTo(Number(dot.dataset.dot));
   });
-  setActive(0);
+
+  apply();
 }
 
 function renderSkills() {
