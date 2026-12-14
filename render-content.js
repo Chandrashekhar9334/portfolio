@@ -144,8 +144,8 @@ function renderProjects() {
     const shown = tools.slice(0, MAX_CARD_TOOLS);
     const extra = tools.length - shown.length;
     return `
-    <article class="${PROJECT_SPANS[i] || 'lg:col-span-2'}">
-      <button type="button" data-project="${i}" class="project-card group w-full h-full text-left flex flex-col rounded-[28px] border border-neutral-200 bg-white overflow-hidden transition-[transform,border-color,box-shadow] duration-500 hover:-translate-y-1 hover:border-neutral-900 hover:shadow-[0_30px_60px_-30px_rgba(0,0,0,0.35)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black" aria-label="${esc(p.title)}: open case study">
+    <article class="shrink-0 w-[85%] snap-start md:w-auto ${PROJECT_SPANS[i] || 'lg:col-span-2'}">
+      <button type="button" data-project="${i}" class="project-card group w-full h-full text-left flex flex-col rounded-[28px] border border-neutral-200 bg-white overflow-hidden transition-[transform,border-color,box-shadow] duration-500 md:hover:-translate-y-1 hover:border-neutral-900 md:hover:shadow-[0_30px_60px_-30px_rgba(0,0,0,0.35)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black" aria-label="${esc(p.title)}: open case study">
         <div class="relative w-full aspect-[16/10] overflow-hidden bg-[#0D0D0D]">
           <img src="${esc(p.src)}" alt="${esc(p.alt || '')}" width="1600" height="1000" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]">
           ${p.kind ? `<span class="absolute top-3 right-3 sm:top-4 sm:right-4 px-3 py-1.5 rounded-full bg-white/95 text-[10px] font-bold tracking-widest uppercase text-neutral-900">${esc(p.kind)}</span>` : ''}
@@ -177,6 +177,54 @@ function renderProjects() {
     const card = e.target.closest('[data-project]');
     if (card && window.openProjectModal) window.openProjectModal(PROJECTS[Number(card.dataset.project)]);
   });
+
+  setupProjectCarousel(grid);
+}
+
+// Phones only (the grid scrolls sideways below md): dots and "01 / 07" follow the swipe, dots jump to a card.
+function setupProjectCarousel(grid) {
+  const dots = $('#projects-dots');
+  const current = $('#projects-current');
+  const total = $('#projects-total');
+  if (!dots) return;
+  const cards = [...grid.children];
+  const pad = (n) => String(n).padStart(2, '0');
+  if (total) total.textContent = pad(cards.length);
+
+  dots.innerHTML = cards.map((_, i) => `
+    <button type="button" data-dot="${i}" class="w-6 h-11 flex items-center justify-center" aria-label="Show project ${i + 1} of ${cards.length}">
+      <span class="block h-1.5 rounded-full transition-all duration-300"></span>
+    </button>`).join('');
+  const dotEls = [...dots.querySelectorAll('[data-dot]')];
+
+  let active = -1;
+  const setActive = (i) => {
+    if (i === active) return;
+    active = i;
+    dotEls.forEach((d, k) => {
+      d.firstElementChild.className = `block h-1.5 rounded-full transition-all duration-300 ${k === i ? 'w-5 bg-neutral-900' : 'w-1.5 bg-neutral-300'}`;
+      if (k === i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+    });
+    if (current) current.textContent = pad(i + 1);
+  };
+
+  const step = () => (cards.length > 1 ? cards[1].offsetLeft - cards[0].offsetLeft : 1);
+  const sync = () => {
+    const atEnd = grid.scrollLeft >= grid.scrollWidth - grid.clientWidth - 2;
+    setActive(atEnd ? cards.length - 1 : Math.min(cards.length - 1, Math.round(grid.scrollLeft / step())));
+  };
+  let ticking = false;
+  grid.addEventListener('scroll', () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { ticking = false; sync(); });
+  }, { passive: true });
+
+  dots.addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-dot]');
+    if (dot) grid.scrollTo({ left: Number(dot.dataset.dot) * step(), behavior: 'smooth' });
+  });
+  setActive(0);
 }
 
 function renderSkills() {

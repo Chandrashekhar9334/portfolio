@@ -593,8 +593,13 @@
       </p>
     </div>
 
-    <div id="projects-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-5 md:gap-6">
+    <!-- Phones: swipeable snap carousel (cards bleed to the screen edges). md and up: bento grid. -->
+    <div id="projects-grid" class="flex md:grid md:grid-cols-2 lg:grid-cols-6 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory md:snap-none -mx-6 px-6 md:mx-0 md:px-0 pb-2 md:pb-0 scroll-px-6 no-scrollbar" aria-label="Projects">
       <!-- Cards are rendered from data/projects.js -->
+    </div>
+    <div class="md:hidden mt-5 flex items-center justify-between gap-4">
+      <div id="projects-dots" class="flex items-center"></div>
+      <span class="text-[11px] font-bold tracking-widest uppercase text-neutral-500"><span id="projects-current" class="text-neutral-900">01</span> / <span id="projects-total">07</span></span>
     </div>
   </section>
   <!-- END: Projects Section -->
