@@ -1,10 +1,9 @@
 /**
- * ExperienceSection — "Where I've Been"
- * Immersive Horizontal Spatial Canvas controlled by Vertical Scroll
- * Powered by @fiddle-digital/string-tune runtime
+ * Experience section ("Where I've Been"): a horizontal strip of panels that moves sideways as the
+ * page scrolls down. Phones and reduced motion get a stacked vertical layout instead (see main.css).
  */
 
-export async function initExperienceSection() {
+export function initExperienceSection() {
   const section = document.getElementById('experience');
   if (!section) return;
 
@@ -18,7 +17,7 @@ export async function initExperienceSection() {
   const dateBgs = document.querySelectorAll('.exp-date-bg');
   const jumpButtons = document.querySelectorAll('.exp-jump-btn');
 
-  // Stacked layout (no horizontal pan) for reduced motion and on phones; see the matching CSS in index.html
+  // Stacked layout (no horizontal pan) for reduced motion and on phones; see the matching CSS in css/main.css
   const stackedQuery = window.matchMedia('(prefers-reduced-motion: reduce), (max-width: 767px)');
   let prefersReducedMotion = stackedQuery.matches;
   stackedQuery.addEventListener('change', (e) => {
@@ -26,58 +25,6 @@ export async function initExperienceSection() {
     if (prefersReducedMotion) stage.style.transform = 'none';
     else onScroll();
   });
-
-  // Resolve StringTune runtime from ES module or global UMD fallback
-  let StringTuneClass = null;
-  let StringProgress = null;
-  let StringProgressPart = null;
-  let StringParallax = null;
-  let StringMagnetic = null;
-
-  try {
-    const mod = await import('./assets/string-tune.mjs');
-    StringTuneClass = mod.StringTune || mod.default;
-    StringProgress = mod.StringProgress;
-    StringProgressPart = mod.StringProgressPart;
-    StringParallax = mod.StringParallax;
-    StringMagnetic = mod.StringMagnetic;
-  } catch (err) {
-    console.warn('[Experience] Falling back to global window.StringTune:', err);
-    const ST = window.StringTune?.StringTune || window.StringTune;
-    if (ST) {
-      StringTuneClass = ST;
-      StringProgress = window.StringTune.StringProgress || ST.StringProgress;
-      StringProgressPart = window.StringTune.StringProgressPart || ST.StringProgressPart;
-      StringParallax = window.StringTune.StringParallax || ST.StringParallax;
-      StringMagnetic = window.StringTune.StringMagnetic || ST.StringMagnetic;
-    }
-  }
-
-  let stringTune = null;
-  if (StringTuneClass) {
-    stringTune = typeof StringTuneClass.getInstance === 'function'
-      ? StringTuneClass.getInstance()
-      : StringTuneClass;
-
-    // STRICT REQUIREMENT: Keep native browser scrolling 100% active and unblocked
-    stringTune.scrollDesktopMode = 'default';
-    stringTune.scrollMobileMode = 'default';
-
-    if (StringProgress) stringTune.use(StringProgress);
-    if (StringProgressPart) stringTune.use(StringProgressPart);
-    if (StringParallax) stringTune.use(StringParallax);
-    if (StringMagnetic) stringTune.use(StringMagnetic);
-
-    try {
-      stringTune.start(60);
-    } catch (e) {
-      // Runtime already active
-    }
-
-    // Re-assert default mode post-start
-    stringTune.scrollDesktopMode = 'default';
-    stringTune.scrollMobileMode = 'default';
-  }
 
   // Camera & Interpolation Physics
   let currentTranslateX = 0;
@@ -202,11 +149,6 @@ export async function initExperienceSection() {
   }
 
   window.addEventListener('scroll', onScroll, { passive: true });
-
-  // Connect StringTune event dispatcher if available
-  if (stringTune) {
-    stringTune.on('scroll', onScroll);
-  }
 
   // Interactive Chapter Jump Click Handlers
   jumpButtons.forEach(btn => {

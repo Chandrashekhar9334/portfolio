@@ -1,9 +1,9 @@
 // Fills the page from data/*.js. Loaded before the section scripts so their
 // measurements see the rendered content.
-import { PROFILE, SOCIAL_LINKS } from './data/profile.js';
-import { EXPERIENCE, EXPERIENCE_INTRO, EXPERIENCE_TICKERS } from './data/experience.js';
-import { SKILL_GROUPS } from './data/skills.js';
-import { PROJECTS } from './data/projects.js';
+import { PROFILE, SOCIAL_LINKS } from '../data/profile.js';
+import { EXPERIENCE, EXPERIENCE_INTRO, EXPERIENCE_TICKERS } from '../data/experience.js';
+import { SKILL_GROUPS } from '../data/skills.js';
+import { PROJECTS } from '../data/projects.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // "Nov 2022 — Apr 2026" -> "2022 — 2026"; "Jul 2026 — Present" -> "2026 — Now"
@@ -51,18 +51,78 @@ function renderProfile() {
       </a>`).join(''));
   }
 
-  const pill = 'px-6 py-3 md:py-2.5 rounded-full border border-neutral-700 hover:border-neutral-400 text-xs font-medium tracking-wider uppercase transition text-neutral-300 hover:text-white';
-  const footer = $('#footer-socials');
-  if (footer) {
-    footer.insertAdjacentHTML('afterbegin', SOCIAL_LINKS.map((s) =>
-      `<a class="${pill}" href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join(''));
-  }
-
   const drawer = $('#drawer-socials');
   if (drawer) {
     drawer.innerHTML = SOCIAL_LINKS.map((s) =>
       `<a class="py-3 text-xs font-semibold tracking-widest uppercase text-neutral-600 hover:text-black underline-offset-4 hover:underline" href="${esc(s.href)}" target="_blank" rel="noopener">${esc(s.label)}</a>`).join('');
   }
+}
+
+// "Let's Talk" contact hive (see .talk-hive in css/main.css). Center: opens the contact form.
+// Around it, clockwise from the top: profiles, résumé, email, CV download, location.
+// Résumé and email links get their href from renderProfile (data-resume / data-email).
+const HEX_ICONS = {
+  resume: '<svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" stroke-linejoin="round"/><path d="M14 3v5h5M9 13h6M9 17h4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  download: '<svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  location: '<svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5a7 7 0 0 1 14 0C19 14.9 12 21 12 21z" stroke-linejoin="round"/><circle cx="12" cy="9.5" r="2.5"/></svg>'
+};
+// Directions of the six outer hexagons (flat-top honeycomb): top, upper-right, lower-right, bottom, lower-left, upper-left
+const HEX_DIRS = [[0, -1], [0.866, -0.5], [0.866, 0.5], [0, 1], [-0.866, 0.5], [-0.866, -0.5]];
+// Rounded hexagon: a thick round-joined outline under a slightly thinner fill leaves a rounded border.
+// Each hexagon has its own gradient id; its colours come from --tint in CSS.
+const HEX_POINTS = '54,8 146,8 191,87 146,166 54,166 9,87';
+const hexShape = (id) => `<svg class="hex-shape" viewBox="0 0 200 174" preserveAspectRatio="none" aria-hidden="true">
+  <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="hex-stop-top"/><stop offset="1" class="hex-stop-bottom"/></linearGradient></defs>
+  <polygon class="hex-border" points="${HEX_POINTS}"/>
+  <polygon class="hex-base" points="${HEX_POINTS}"/>
+  <polygon class="hex-tint" points="${HEX_POINTS}" fill="url(#${id})" stroke="url(#${id})"/>
+</svg>`;
+// Tints as "R G B": LinkedIn blue, GitHub green, résumé violet, email pink, CV amber, location slate
+const HEX_TINTS = { linkedin: '96 165 250', github: '74 222 128', resume: '167 139 250', email: '244 114 182', cv: '251 191 36', location: '148 163 184' };
+
+function renderTalk() {
+  const hive = $('#talk-hive');
+  if (!hive) return;
+  const social = (key) => SOCIAL_LINKS.find((l) => l.icon === key);
+  const [city, country] = PROFILE.location.split(',').map((t) => t.trim());
+  const linkedin = social('linkedin');
+  const github = social('github');
+
+  // [tag, attributes, icon, value, label, tint]
+  const outer = [
+    linkedin && ['a', `href="${esc(linkedin.href)}" target="_blank" rel="noopener"`, SOCIAL_ICONS.linkedin, 'LinkedIn', "Let's connect", HEX_TINTS.linkedin],
+    github && ['a', `href="${esc(github.href)}" target="_blank" rel="noopener"`, SOCIAL_ICONS.github, 'GitHub', 'See my code', HEX_TINTS.github],
+    ['a', 'data-resume="view" href="#" target="_blank" rel="noopener"', HEX_ICONS.resume, 'Résumé', 'View PDF ↗', HEX_TINTS.resume],
+    ['a', 'data-email href="#"', SOCIAL_ICONS.email, 'Email', 'Write to me', HEX_TINTS.email],
+    ['a', 'data-resume="download" href="#"', HEX_ICONS.download, 'CV', 'Download ↓', HEX_TINTS.cv],
+    ['div', '', HEX_ICONS.location, city, country || '', HEX_TINTS.location]
+  ].filter(Boolean).slice(0, HEX_DIRS.length);
+
+  hive.insertAdjacentHTML('beforeend', `
+    <button type="button" class="hex hex-center" style="--i:0" onclick="openContactModal()" aria-label="Let's talk: open the contact form">
+      ${hexShape('hex-grad-0')}
+      <span class="hex-value">Let's talk</span>
+      <span class="hex-label">Start a conversation</span>
+      <span class="hex-pill">Contact me</span>
+    </button>
+    ${outer.map(([tag, attrs, icon, value, label, tint], i) => `
+    <${tag} class="hex" style="--mx:${HEX_DIRS[i][0]};--my:${HEX_DIRS[i][1]};--i:${i + 1};--tint:${tint}" ${attrs}>
+      ${hexShape(`hex-grad-${i + 1}`)}
+      <span class="hex-icon">${icon}</span>
+      <span class="hex-value">${esc(value)}</span>
+      <span class="hex-label">${esc(label)}</span>
+    </${tag}>`).join('')}`);
+
+  // Pop in from the center the first time the hive scrolls into view.
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  hive.classList.add('is-waiting', 'is-entering');
+  const io = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    io.disconnect();
+    requestAnimationFrame(() => hive.classList.remove('is-waiting'));
+    setTimeout(() => hive.classList.remove('is-entering'), 1200);
+  }, { threshold: 0.35 });
+  io.observe(hive);
 }
 
 function renderExperience() {
@@ -181,13 +241,14 @@ function renderProjects() {
   setupProjectCarousel(grid);
 }
 
-// Phones only: the grid becomes a stacked card deck (see #projects-grid.is-stack in index.html).
+// Phones only: the grid becomes a stacked card deck (see #projects-grid.is-stack in css/main.css).
 // The front card is centered; up to two cards per side sit behind it, smaller and peeking out.
 // Swipe or tap a side card to bring it forward; tap the front card to open the case study.
 const STACK_QUERY = '(max-width: 767px)';
 const STACK_SHIFT = [0, 18, 32]; // % of card width a card at distance 0/1/2 is pushed sideways
 const STACK_SCALE = 0.12;        // scale lost per step back
 const SWIPE_PX = 40;             // drag distance that counts as a swipe
+const AUTO_MS = 5000;            // auto-advance interval
 
 function setupProjectCarousel(grid) {
   const dots = $('#projects-dots');
@@ -207,6 +268,7 @@ function setupProjectCarousel(grid) {
   const mq = window.matchMedia(STACK_QUERY);
   let active = 0;
   let drag = 0; // fractional card offset while dragging
+  let startX = 0, startY = 0, pointerId = null, moved = false, horizontal = null, lastPointer = 0;
 
   const shiftFor = (a) => (a <= 1 ? STACK_SHIFT[1] * a : STACK_SHIFT[1] + (STACK_SHIFT[2] - STACK_SHIFT[1]) * Math.min(a - 1, 1));
 
@@ -230,7 +292,27 @@ function setupProjectCarousel(grid) {
     if (current) current.textContent = pad(active + 1);
   }
 
-  const goTo = (i) => { active = Math.max(0, Math.min(cards.length - 1, i)); drag = 0; paint(); };
+  const goTo = (i) => { active = Math.max(0, Math.min(cards.length - 1, i)); drag = 0; paint(); scheduleAuto(); };
+
+  // Auto-advance every AUTO_MS, looping. Waits while the deck is off-screen, the tab is hidden,
+  // a finger is on the deck, a card has keyboard focus or the case study is open. Any move restarts the wait.
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const modal = document.getElementById('project-modal');
+  let inView = false;
+  let autoTimer = 0;
+  const canAuto = () => mq.matches && inView && !reduceMotion && !document.hidden && pointerId === null
+    && !grid.querySelector(':focus-visible')
+    && !(modal && getComputedStyle(modal).pointerEvents !== 'none');
+  function scheduleAuto() {
+    clearTimeout(autoTimer);
+    if (!mq.matches || reduceMotion) return;
+    autoTimer = setTimeout(() => {
+      if (canAuto()) goTo((active + 1) % cards.length);
+      else scheduleAuto();
+    }, AUTO_MS);
+  }
+  new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; scheduleAuto(); }, { threshold: 0.5 }).observe(grid);
+  document.addEventListener('visibilitychange', scheduleAuto);
 
   // All cards take the height of the tallest one, and the deck reserves that height.
   function measure() {
@@ -253,17 +335,17 @@ function setupProjectCarousel(grid) {
       c.removeAttribute('inert');
     });
   }
-  const apply = () => (mq.matches ? enable() : disable());
+  const apply = () => { if (mq.matches) enable(); else disable(); scheduleAuto(); };
   mq.addEventListener('change', apply);
   window.addEventListener('resize', () => { if (mq.matches) measure(); }, { passive: true });
   window.addEventListener('load', () => { if (mq.matches) measure(); });
 
   // Drag / swipe. touch-action: pan-y keeps vertical page scrolling native.
-  let startX = 0, startY = 0, pointerId = null, moved = false, horizontal = null, lastPointer = 0;
   grid.addEventListener('pointerdown', (e) => {
     lastPointer = performance.now();
     if (!mq.matches || (e.pointerType === 'mouse' && e.button !== 0)) return;
     pointerId = e.pointerId; startX = e.clientX; startY = e.clientY; moved = false; horizontal = null;
+    clearTimeout(autoTimer);
   });
   grid.addEventListener('pointermove', (e) => {
     if (e.pointerId !== pointerId) return;
@@ -289,7 +371,7 @@ function setupProjectCarousel(grid) {
     lastPointer = performance.now();
     pointerId = null;
     grid.classList.remove('is-dragging');
-    if (!horizontal) return;
+    if (!horizontal) { scheduleAuto(); return; }
     const dx = e.clientX - startX;
     goTo(Math.abs(dx) > SWIPE_PX ? active + (dx < 0 ? 1 : -1) : active);
   };
@@ -354,7 +436,91 @@ function renderSkills() {
   window.toggleService(open);
 }
 
+// Skills: the section pins while the page scrolls through it, and each group expands in turn.
+// Scroll progress is split into equal bands, one per group. Skipped for reduced motion and when the
+// pinned view would not fit the screen (then the accordion works by tapping only).
+const SKILL_STEP_VH = 45; // scroll length per group
+
+function setupSkillsScroll() {
+  const section = $('#skills');
+  const pin = section && section.querySelector('.skills-pin');
+  const items = [...$$('#skills-list .accordion-item')];
+  if (!pin || items.length < 2) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  let enabled = false;
+  let band = -1;
+  const scrollLength = () => section.offsetHeight - window.innerHeight;
+  const sectionTop = () => section.getBoundingClientRect().top + window.scrollY;
+
+  function onScroll() {
+    if (!enabled) return;
+    const len = scrollLength();
+    if (len <= 0) return;
+    const p = Math.min(Math.max(-section.getBoundingClientRect().top / len, 0), 0.9999);
+    const i = Math.floor(p * items.length);
+    if (i !== band) {
+      band = i;
+      window.toggleService(i);
+    }
+  }
+
+  function enable() {
+    section.classList.add('is-scroll-driven');
+    section.style.height = `calc(100dvh + ${(items.length - 1) * SKILL_STEP_VH}vh)`;
+    enabled = true;
+    band = -1;
+    onScroll();
+  }
+  function disable() {
+    section.classList.remove('is-scroll-driven');
+    section.style.height = '';
+    enabled = false;
+  }
+  // Pinned only if the header plus the list with its tallest group open fits the screen.
+  function fitCheck() {
+    enable();
+    setTimeout(() => {
+      const header = pin.firstElementChild;
+      const list = $('#skills-list');
+      const contentH = list.getBoundingClientRect().bottom - header.getBoundingClientRect().top;
+      // .accordion-content opens to at most 250px plus a 1rem margin (see css/main.css)
+      const openExtra = (el) => Math.min(el.scrollHeight, 250) + 16;
+      const active = list.querySelector('.accordion-item.active .accordion-content');
+      const tallest = Math.max(...items.map((it) => openExtra(it.querySelector('.accordion-content'))));
+      const needed = contentH - (active ? active.offsetHeight + 16 : 0) + tallest;
+      if (needed > pin.clientHeight - 24) disable();
+    }, 450); // after the accordion's open transition
+  }
+
+  // Jump to a group's band (hero links and clicks on a group), so scroll and state agree.
+  window.scrollToSkill = (i) => {
+    if (!enabled) { section.scrollIntoView({ behavior: 'smooth' }); return; }
+    const top = sectionTop() + ((i + 0.5) / items.length) * scrollLength();
+    window.scrollTo({ top, behavior: 'smooth' });
+  };
+  items.forEach((item, i) => item.addEventListener('click', () => { if (enabled) window.scrollToSkill(i); }));
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  // Re-check on real size changes only: a phone's address bar showing or hiding changes the
+  // height by a little while scrolling, and re-checking then could flip the layout mid-scroll.
+  let resizeTimer = 0;
+  let lastW = window.innerWidth, lastH = window.innerHeight;
+  window.addEventListener('resize', () => {
+    if (window.innerWidth === lastW && Math.abs(window.innerHeight - lastH) < 150) return;
+    lastW = window.innerWidth; lastH = window.innerHeight;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fitCheck, 200);
+  }, { passive: true });
+  // Measure again once fonts and styles have settled; the first check runs while the page loads.
+  fitCheck();
+  window.addEventListener('load', fitCheck);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCheck);
+}
+
+renderTalk();
 renderProfile();
 renderExperience();
 renderProjects();
 renderSkills();
+setupSkillsScroll();

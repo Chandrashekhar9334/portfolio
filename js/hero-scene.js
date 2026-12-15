@@ -4,7 +4,7 @@
 //  - Plexus network of drifting nodes that link up to the cursor
 //  - Rippling dot-wave floor that reacts to the cursor
 //  - Intro assembly, click shockwave, and scatter on scroll
-// Colors come from the brand tokens in index.html (tailwind.config: brand.*).
+// Colours match the site palette: #0D0D0D (black) and #7A7A7A (grey).
 import * as THREE from 'https://esm.sh/three@0.170.0';
 
 const TOKENS = {
