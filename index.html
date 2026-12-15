@@ -173,6 +173,9 @@
       #projects-grid.is-stack {
         display: block;
         position: relative;
+        /* Own stacking context: the cards' z-index (up to 100) stays inside the deck,
+           so the project modal (z-50) and other overlays still cover it. */
+        isolation: isolate;
         touch-action: pan-y;
         user-select: none;
         -webkit-user-select: none;
