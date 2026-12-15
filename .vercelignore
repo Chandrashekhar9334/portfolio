@@ -5,3 +5,6 @@ docs/handover
 .git
 .vercel
 .env*
+tools
+package.json
+package-lock.json

@@ -1,8 +1,8 @@
 This portfolio is based on ECHO (https://github.com/Jishnu09-siuu/ECHO-WEBSITE)
 by Jishnu Mondal, released under the MIT License according to its README.
 
-Code derived from ECHO: index.html layout and styles, flex-carousel.js,
-FlexCarousel.css, works-wheel.js, scroll-expand-media.js and experience-section.js.
+Code derived from ECHO: the index.html layout and styles (now css/main.css),
+js/about-section.js (originally scroll-expand-media.js) and js/experience-section.js.
 
 MIT License
 
